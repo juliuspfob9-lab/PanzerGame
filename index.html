@@ -131,11 +131,16 @@ button.mb.alt{border-left-color:var(--line);font-size:15px}
     <label for="mpTeam">Team</label><select id="mpTeam"><option value="ffa">Jeder gegen jeden</option><option value="B">Team Blau</option><option value="R">Team Rot</option></select>
    </div>
    <div id="rtcBox" hidden style="display:flex;flex-direction:column;gap:6px;border:1px solid var(--line);padding:8px">
-    <div class="tmeta">Direktverbindung ohne Server: Einer ist Gastgeber, der andere tritt bei. Die Codes schickt ihr euch per Chat.</div>
+    <div class="tmeta">Wähle einen Server. Alle, die denselben Server wählen, spielen zusammen, ganz ohne Code. Sprecht euch ab, welchen Server ihr nehmt.</div>
+    <div class="nav"><button class="mb alt" data-srv="1">Server 1</button><button class="mb alt" data-srv="2">Server 2</button></div>
+    <div class="nav"><button class="mb alt" data-srv="3">Server 3</button><button class="mb alt" data-srv="4">Server 4</button></div>
+    <details style="margin-top:4px"><summary class="tmeta" style="cursor:pointer">Notlösung: Direktverbindung per Code</summary>
+    <div class="tmeta" style="margin:6px 0">Einer ist Gastgeber, der andere tritt bei. Die Codes schickt ihr euch per Chat.</div>
     <div class="nav"><button class="mb alt" id="b-rhost">Gastgeber</button><button class="mb alt" id="b-rjoin">Beitreten</button></div>
     <div id="rtcOutW" hidden><div class="tmeta" id="rtcLab">1. Diesen Einladungs-Code an deinen Freund schicken:</div><textarea id="rtcOut" readonly rows="3" style="width:100%;box-sizing:border-box;background:#121a14;color:var(--text);border:1px solid var(--line);font-family:var(--mono);font-size:11px;user-select:text"></textarea><button class="mb alt" id="b-rcopy">Code kopieren</button></div>
     <div id="rtcInW" hidden><div class="tmeta" id="rtcLab2"></div><textarea id="rtcIn" rows="3" style="width:100%;box-sizing:border-box;background:#121a14;color:var(--text);border:1px solid var(--line);font-family:var(--mono);font-size:11px;user-select:text"></textarea></div>
     <button class="mb alt" id="b-rgo" hidden>Verbinden</button>
+    </details>
     <div class="tmeta" id="rtcStat"></div>
    </div>
    <div class="tmeta" id="mpStat">Verbinde …</div>
@@ -171,6 +176,7 @@ button.mb.alt{border-left-color:var(--line);font-size:15px}
  <div id="load" class="scr on"><h2>LADE WELT</h2><p>Gelände, Wälder und Dörfer werden erzeugt …</p></div>
 </div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <script>
 'use strict';
 /* ================= Utilities ================= */
@@ -1172,7 +1178,42 @@ RTC.guestAnswer=async code=>{const m=RTC.unpack(code);if(m.t!=='o')throw new Err
  RTC.host=false;if(RTC.pend)try{RTC.pend.close()}catch(e){}
  const pc=RTC.mkpc();RTC.pend=pc;pc.ondatachannel=e=>RTC.attach(e.channel);
  await pc.setRemoteDescription({type:'offer',sdp:m.s});await pc.setLocalDescription(await pc.createAnswer());await RTC.gather(pc);return RTC.pack('a',pc.localDescription.sdp)};
+
+/* ===== Feste Server 1-4 (PeerJS-Vermittlung, Stern mit Gastgeber) ===== */
+RTC.gen=0;RTC.srv=0;RTC.peer=null;
+RTC.wrapConn=c=>{const w={readyState:c.open?'open':'connecting',send:s=>c.send(s),close:()=>{try{c.close()}catch(e){}},onopen:null,onclose:null,onerror:null,onmessage:null};
+ c.on('open',()=>{w.readyState='open';w.onopen&&w.onopen()});
+ c.on('data',d=>{w.onmessage&&w.onmessage({data:typeof d==='string'?d:''})});
+ c.on('close',()=>{w.readyState='closed';w.onclose&&w.onclose()});
+ c.on('error',()=>{w.readyState='closed';w.onerror&&w.onerror()});return w};
+RTC.attachConn=c=>{const w=RTC.wrapConn(c);RTC.attach(w);if(c.open){w.readyState='open';w.onopen()}return w};
+RTC.leaveServer=()=>{RTC.gen++;RTC.srv=0;if(RTC.peer){try{RTC.peer.destroy()}catch(e){}RTC.peer=null}
+ for(const c of RTC.chans.slice())try{c.close()}catch(e){}
+ RTC.chans.length=0;RTC.peers.clear();RTC.host=false;RTC.conn();RTC.notify()};
+RTC.joinServer=n=>{
+ if(typeof Peer==='undefined'){RTC.stat('Der Vermittlungsdienst konnte nicht geladen werden (kein Internet?). Nutze unten die Direktverbindung per Code.');return}
+ RTC.leaveServer();RTC.srv=n;const my=RTC.gen,hid='pzs-v1-server'+n;let tries=0;
+ const alive=()=>RTC.gen===my&&RTC.srv===n;
+ const retry=()=>{if(!alive())return;setTimeout(attempt,1200+Math.random()*1500)};
+ const attempt=()=>{
+  if(!alive())return;if(++tries>6){RTC.stat('Server '+n+' ist nicht erreichbar. Versuche einen anderen Server oder nutze unten die Direktverbindung per Code.');return}
+  RTC.stat('Verbinde mit Server '+n+' …');
+  let p;try{p=new Peer(hid)}catch(e){retry();return}RTC.peer=p;
+  p.on('open',()=>{if(!alive()){try{p.destroy()}catch(e){}return}RTC.host=true;tries=0;RTC.stat('Server '+n+': Du bist der Erste und hostest ihn. Freunde können jetzt Server '+n+' wählen.');RTC.notify()});
+  p.on('connection',c=>{if(!alive())return;if(RTC.chans.length>=7){c.on('open',()=>{try{c.close()}catch(e){}});return}RTC.attachConn(c)});
+  p.on('error',e=>{if(!alive())return;
+   if(e&&e.type==='unavailable-id'){try{p.destroy()}catch(x){}asClient()}
+   else{try{p.destroy()}catch(x){}retry()}})};
+ const asClient=()=>{
+  if(!alive())return;let p;try{p=new Peer()}catch(e){retry();return}RTC.peer=p;
+  p.on('open',()=>{if(!alive()){try{p.destroy()}catch(e){}return}
+   const c=p.connect(hid);RTC.host=false;const w=RTC.attachConn(c);const oo=w.onopen,oc=w.onclose;
+   w.onopen=()=>{oo&&oo();tries=0;RTC.stat('Server '+n+': verbunden. Wähle oben „Raum betreten“.')};
+   w.onclose=()=>{oc&&oc();if(alive()){RTC.stat('Verbindung zu Server '+n+' verloren – verbinde neu …');try{p.destroy()}catch(e){}tries=0;retry()}}});
+  p.on('error',e=>{if(!alive())return;try{p.destroy()}catch(x){}retry()})};
+ attempt()};
 RTC.wire=()=>{
+ const srvB=document.querySelectorAll('[data-srv]');srvB.forEach(b=>b.onclick=()=>{srvB.forEach(x=>x.style.borderLeftColor='');b.style.borderLeftColor='var(--accent)';RTC.joinServer(+b.dataset.srv)});
  let role=null;const out=$('rtcOut'),inp=$('rtcIn'),go=$('b-rgo'),lab=$('rtcLab'),lab2=$('rtcLab2');RTC.stat=t=>{$('rtcStat').textContent=t};
  const setRole=r=>{role=r;$('rtcOutW').hidden=r!=='host';$('rtcInW').hidden=false;go.hidden=false;out.value='';inp.value='';
   go.textContent=r==='host'?'Verbinden':'Antwort-Code erzeugen';
@@ -1224,7 +1265,7 @@ MP.open=async function(){
  if(MP.rtcMode){$('rtcBox').hidden=false;$('mpCode').value='direkt';$('mpCode').disabled=true}
  MP.syncLobby();setTimeout(MP.syncLobby,700)};
 MP.clearPresence=function(){if(!MP.room)return;const o={};for(const k of MPKEYS)o[k]=null;MP.room.presence(o).catch(()=>{})};
-MP.close=function(){if(!MP.on)MP.clearPresence()};
+MP.close=function(){if(!MP.on){MP.clearPresence();if(MP.rtcMode&&RTC.srv)RTC.leaveServer()}};
 MP.begin=function(){
  MP.readForm();MP.on=true;MP.peers.clear();MP.deaths=0;MP.hc=0;MP.hf=null;MP.kb=null;MP.shots=[];MP.shotId=0;MP.mg=false;MP.sendT=0;
  if(MP.room){const me=MP.room.peers().find(p=>p.isMe&&p.sameTab);if(me)MP.me=me.peer}};
