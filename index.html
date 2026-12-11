@@ -1141,20 +1141,37 @@ RTC.attach=ch=>{
   if(!m||typeof m.id!=='string'||m.id.length>24||m.id===RTC.id)return;
   if(m.t==='p'&&m.p&&typeof m.p==='object'&&!Array.isArray(m.p)){RTC.peers.set(m.id,{p:m.p,u:Date.now(),via:ch});if(RTC.host)RTC.send(m,ch);RTC.notify()}
   else if(m.t==='l'){RTC.peers.delete(m.id);RTC.notify()}}};
-const rtcEnc=o=>btoa(unescape(encodeURIComponent(JSON.stringify(o))));
-const rtcDec=s=>JSON.parse(decodeURIComponent(escape(atob(String(s).replace(/\s+/g,'')))));
+RTC.pack=(t,sdp)=>{
+ const g=r=>{const m=r.exec(sdp);return m?m[1]:''};
+ const ufrag=g(/a=ice-ufrag:(\S+)/),pwd=g(/a=ice-pwd:(\S+)/),fp=g(/a=fingerprint:sha-256 ([0-9A-Fa-f:]+)/);
+ if(!ufrag||!pwd||!fp)throw new Error('Dein Browser unterstützt die Direktverbindung nicht.');
+ const fb=fp.split(':').map(h=>String.fromCharCode(parseInt(h,16))).join('');
+ const cs=[];for(const l of sdp.split(/\r?\n/)){const m=/^a=candidate:\S+ 1 udp \d+ (\S+) (\d+) typ (host|srflx|relay)/.exec(l);
+  if(m){const c=m[3][0]+','+m[1]+','+m[2];if(cs.length<6&&!cs.includes(c))cs.push(c)}}
+ const raw=['PZ',t,ufrag,pwd,btoa(fb),cs.join(';')].join('|');
+ return btoa(raw).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')};
+RTC.unpack=code=>{
+ let raw;try{let s=String(code).replace(/\s+/g,'').replace(/-/g,'+').replace(/_/g,'/');while(s.length%4)s+='=';raw=atob(s)}catch(e){throw new Error('Der Code ist ungültig.')}
+ const p=raw.split('|');if(p[0]!=='PZ'||p.length<6)throw new Error('Der Code ist ungültig oder unvollständig.');
+ let fp;try{fp=Array.from(atob(p[4])).map(c=>c.charCodeAt(0).toString(16).padStart(2,'0').toUpperCase()).join(':')}catch(e){throw new Error('Der Code ist ungültig.')}
+ const L=['v=0','o=- 4611731400430051336 2 IN IP4 127.0.0.1','s=-','t=0 0','a=group:BUNDLE 0','a=msid-semantic: WMS','m=application 9 UDP/DTLS/SCTP webrtc-datachannel','c=IN IP4 0.0.0.0',
+  'a=ice-ufrag:'+p[2],'a=ice-pwd:'+p[3],'a=fingerprint:sha-256 '+fp,'a=setup:'+(p[1]==='o'?'actpass':'active'),'a=mid:0','a=sctp-port:5000','a=max-message-size:262144'];
+ const ty={h:'host',s:'srflx',r:'relay'};let i=0;
+ for(const c of p[5].split(';')){const q=c.split(',');if(q.length!==3||!ty[q[0]])continue;
+  L.push(`a=candidate:${i+1} 1 udp ${2113937151-i*1000} ${q[1]} ${q[2]} typ ${ty[q[0]]}`+(q[0]==='h'?'':' raddr 0.0.0.0 rport 0')+' generation 0');i++}
+ return{t:p[1],s:L.join('\r\n')+'\r\n'}};
 RTC.mkpc=()=>new RTCPeerConnection({iceServers:[{urls:'stun:stun.l.google.com:19302'}]});
 RTC.gather=pc=>new Promise(res=>{if(pc.iceGatheringState==='complete')return res();const t=setTimeout(res,6000);
  pc.addEventListener('icegatheringstatechange',()=>{if(pc.iceGatheringState==='complete'){clearTimeout(t);res()}})});
 RTC.hostStart=async()=>{RTC.host=true;if(RTC.pend)try{RTC.pend.close()}catch(e){}
  const pc=RTC.mkpc();RTC.pend=pc;RTC.attach(pc.createDataChannel('pz'));
- await pc.setLocalDescription(await pc.createOffer());await RTC.gather(pc);return rtcEnc({t:'o',s:pc.localDescription.sdp})};
-RTC.hostFinish=async code=>{const m=rtcDec(code);if(m.t!=='a'||typeof m.s!=='string')throw new Error('Das ist kein Antwort-Code.');
+ await pc.setLocalDescription(await pc.createOffer());await RTC.gather(pc);return RTC.pack('o',pc.localDescription.sdp)};
+RTC.hostFinish=async code=>{const m=RTC.unpack(code);if(m.t!=='a')throw new Error('Das ist kein Antwort-Code.');
  if(!RTC.pend)throw new Error('Erst eine Einladung erstellen.');await RTC.pend.setRemoteDescription({type:'answer',sdp:m.s})};
-RTC.guestAnswer=async code=>{const m=rtcDec(code);if(m.t!=='o'||typeof m.s!=='string')throw new Error('Das ist kein Einladungs-Code.');
+RTC.guestAnswer=async code=>{const m=RTC.unpack(code);if(m.t!=='o')throw new Error('Das ist kein Einladungs-Code.');
  RTC.host=false;if(RTC.pend)try{RTC.pend.close()}catch(e){}
  const pc=RTC.mkpc();RTC.pend=pc;pc.ondatachannel=e=>RTC.attach(e.channel);
- await pc.setRemoteDescription({type:'offer',sdp:m.s});await pc.setLocalDescription(await pc.createAnswer());await RTC.gather(pc);return rtcEnc({t:'a',s:pc.localDescription.sdp})};
+ await pc.setRemoteDescription({type:'offer',sdp:m.s});await pc.setLocalDescription(await pc.createAnswer());await RTC.gather(pc);return RTC.pack('a',pc.localDescription.sdp)};
 RTC.wire=()=>{
  let role=null;const out=$('rtcOut'),inp=$('rtcIn'),go=$('b-rgo'),lab=$('rtcLab'),lab2=$('rtcLab2');RTC.stat=t=>{$('rtcStat').textContent=t};
  const setRole=r=>{role=r;$('rtcOutW').hidden=r!=='host';$('rtcInW').hidden=false;go.hidden=false;out.value='';inp.value='';
