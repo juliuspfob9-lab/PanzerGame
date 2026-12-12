@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body>
+<html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"></head><body>
 <title>Panzerschlacht</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@500;600;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
@@ -78,6 +78,26 @@ button.mb.alt{border-left-color:var(--line);font-size:15px}
 .btns button.mb{min-width:180px}
 @media (max-width:640px){#menu{background:rgba(6,9,7,.88)}#ammo .am{min-width:52px}#hint{display:none}#feed{top:240px}}
 [hidden]{display:none!important}
+#touch{position:absolute;inset:0;z-index:4;touch-action:none;pointer-events:none;--fs:104px;--js:150px;--bs:56px}
+#touch.phone{--fs:84px;--js:120px;--bs:46px}
+#touch>*{pointer-events:auto;touch-action:none;-webkit-touch-callout:none}
+#tAim{position:absolute;inset:0;pointer-events:auto}
+.tb{position:absolute;display:flex;align-items:center;justify-content:center;border-radius:50%;border:2px solid rgba(201,180,91,.7);background:rgba(11,17,13,.55);color:var(--text);font:700 14px var(--disp);letter-spacing:.06em;text-align:center;line-height:1.05;user-select:none;-webkit-user-select:none}
+.tb.on{background:rgba(201,180,91,.45)}
+#tFire{right:max(18px,env(safe-area-inset-right,0px));bottom:max(18px,env(safe-area-inset-bottom,0px));width:var(--fs);height:var(--fs);font-size:18px;border-color:var(--warn);background:rgba(217,87,59,.35)}
+#tBrake{right:calc(max(18px,env(safe-area-inset-right,0px)) + var(--fs) + 14px);bottom:max(26px,env(safe-area-inset-bottom,0px));width:var(--bs);height:var(--bs)}
+#tWeap{right:max(18px,env(safe-area-inset-right,0px));bottom:calc(max(18px,env(safe-area-inset-bottom,0px)) + var(--fs) + 14px);width:var(--bs);height:var(--bs)}
+#tE{right:calc(max(18px,env(safe-area-inset-right,0px)) + var(--bs) + 12px);bottom:calc(max(18px,env(safe-area-inset-bottom,0px)) + var(--fs) + 14px);width:var(--bs);height:var(--bs);border-color:var(--ok)}
+#tCam{right:calc(max(18px,env(safe-area-inset-right,0px)) + (var(--bs) + 12px)*2);bottom:calc(max(18px,env(safe-area-inset-bottom,0px)) + var(--fs) + 14px);width:var(--bs);height:var(--bs)}
+#tMenu{left:calc(max(18px,env(safe-area-inset-left,0px)) + var(--js) + 14px);bottom:max(18px,env(safe-area-inset-bottom,0px));width:var(--bs);height:calc(var(--bs)*.7);border-radius:12px;font-size:12px}
+#tJoy{position:absolute;left:max(18px,env(safe-area-inset-left,0px));bottom:max(18px,env(safe-area-inset-bottom,0px));width:var(--js);height:var(--js);border-radius:50%;border:2px solid rgba(201,180,91,.6);background:rgba(11,17,13,.45)}
+#tKnob{position:absolute;left:50%;top:50%;width:42%;height:42%;margin:-21% 0 0 -21%;border-radius:50%;background:rgba(201,180,91,.55);border:2px solid rgba(201,180,91,.9)}
+body.touch #hint{display:none}
+body.touch #status{bottom:calc(var(--js,150px) + 34px);width:min(220px,36vw);transform:scale(.85);transform-origin:left bottom}
+body.touch #ammo{right:auto;left:50%;transform:translateX(-50%);bottom:10px}
+body.touch .am:not(.sel){display:none}
+body.touch #obj{max-width:min(300px,38vw);font-size:12px}
+body.touch #sb{top:auto;bottom:calc(var(--js,150px) + 150px)}
 @media (prefers-reduced-motion:reduce){button.mb{transition:none}}
 </style>
 <div id="app">
@@ -85,6 +105,16 @@ button.mb.alt{border-left-color:var(--line);font-size:15px}
  <div id="cockpit" hidden><div class="vig"></div><div class="frame"><canvas id="gauges" width="760" height="170"></canvas></div></div>
  <canvas id="hc"></canvas>
  <div id="dmg"></div>
+ <div id="touch" hidden>
+  <div id="tAim"></div>
+  <div id="tJoy"><div id="tKnob"></div></div>
+  <div class="tb" id="tFire">FEUER</div>
+  <div class="tb" id="tBrake">BREMSE</div>
+  <div class="tb" id="tWeap">WAFFE</div>
+  <div class="tb" id="tE">EIN / AUS</div>
+  <div class="tb" id="tCam">KAMERA</div>
+  <div class="tb" id="tMenu">MENÜ</div>
+ </div>
  <div id="hud" hidden>
   <div id="obj" class="box"><b id="objTitle"></b><span id="objText"></span><span class="sub" id="objSub"></span></div>
   <div id="sb" class="box" hidden></div>
@@ -109,10 +139,18 @@ button.mb.alt{border-left-color:var(--line);font-size:15px}
   <div class="brand"><small>OPERATION EISERNER WALD</small><h1>PANZERSCHLACHT</h1><p>Fünf Kampfpanzer, eine offene Welt, wechselndes Wetter. Fahre, erkunde, kämpfe.</p></div>
   <div class="sec on" id="s-main">
    <button class="mb" id="b-start">Start<small>Spielmodus wählen</small></button>
+   <button class="mb alt" id="b-ctrl">Steuerung: PC<small>Ändern: PC, iPad oder Handy</small></button>
    <button class="mb" id="b-mp">Mehrspieler<small>Mit Freunden spielen · Raum-Code teilen</small></button>
    <button class="mb" id="b-tank">Panzer auswählen<small id="curTank"></small></button>
    <button class="mb" id="b-set">Einstellungen</button>
    <div class="keys"><b>W/S</b> Gas / Rückwärts · <b>A/D</b> Lenken · <b>Pfeiltasten</b> Turm &amp; Rohr · <b>Leertaste</b> Feuer · <b>Shift</b> Bremse · <b>RMB</b> Zoom · <b>E</b> Ein-/Aussteigen · <b>V</b> Ego/Third-Person · <b>1-5</b> Waffe (Panzergranate, Sprenggranate, MG, Raketen, Streumunition) · <b>T</b> Wetter · <b>P</b> Pause · <b>Esc</b> Hauptmenü<br>Die Maus wird nicht gesperrt.</div>
+  </div>
+  <div class="sec" id="s-ctrl">
+   <h2>WO SPIELST DU?</h2>
+   <button class="mb" data-ctrl="pc">PC<small>Tastatur und Maus</small></button>
+   <button class="mb" data-ctrl="ipad">iPad<small>Touch-Steuerung (große Tasten). Eine Tastatur geht zusätzlich.</small></button>
+   <button class="mb" data-ctrl="phone">Handy<small>Touch-Steuerung (kompakt). Am besten quer halten.</small></button>
+   <div class="keys">Du kannst die Steuerung später im Hauptmenü ändern.</div>
   </div>
   <div class="sec" id="s-mode">
    <h2>SPIELMODUS</h2>
@@ -1439,16 +1477,17 @@ document.addEventListener('mousemove',e=>{
  if(G.state!=='play'||!G.player)return;const p=G.player;
  if(locked){const k=.0022*S.sens*(camera.fov/70);p.aimYaw-=e.movementX*k;p.aimPitch=clamp(p.aimPitch-e.movementY*k*(S.invert?-1:1),-.4,.55)}
  else if(noLock){mouse.x=e.clientX/innerWidth*2-1;mouse.y=e.clientY/innerHeight*2-1}});
-document.addEventListener('mousedown',e=>{if(G.state!=='play')return;if(!locked&&!noLock){requestLock();return}if(e.button===0)mouseDown=true;if(e.button===2)zoom=true});
+document.addEventListener('mousedown',e=>{if(G.state!=='play'||(S.ctrl&&S.ctrl!=='pc'))return;if(!locked&&!noLock){requestLock();return}if(e.button===0)mouseDown=true;if(e.button===2)zoom=true});
 document.addEventListener('mouseup',e=>{if(e.button===0)mouseDown=false;if(e.button===2)zoom=false});
 document.addEventListener('contextmenu',e=>e.preventDefault());
 document.addEventListener('wheel',e=>{if(G.state==='play'&&G.player){const q=G.player;for(let k=0;k<5;k++){q.sel=(q.sel+(e.deltaY>0?1:4))%5;if(q.inf||q.ammo[q.sel]>0)break}}});
+const TC={x:0,y:0,fire:false,brake:false};
 function playerInput(dt){
  const p=G.player;if(!p||!p.alive)return;
- const tt=(keys.KeyW?1:0)-(keys.KeyS?1:0);thrS+=clamp(tt-thrS,-4*dt,3*dt);p.thr=Math.abs(tt)<.01&&Math.abs(thrS)<.05?0:thrS;
- p.steer=(keys.KeyA?1:0)-(keys.KeyD?1:0);p.brake=!!(keys.ShiftLeft||keys.ShiftRight);
+ const tt=clamp((keys.KeyW?1:0)-(keys.KeyS?1:0)+TC.y,-1,1);thrS+=clamp(tt-thrS,-4*dt,3*dt);p.thr=Math.abs(tt)<.01&&Math.abs(thrS)<.05?0:thrS;
+ p.steer=clamp((keys.KeyA?1:0)-(keys.KeyD?1:0)-TC.x,-1,1);p.brake=!!(keys.ShiftLeft||keys.ShiftRight||TC.brake);
  const zs=zoom?.4:1;p.aimYaw+=((keys.ArrowLeft?1:0)-(keys.ArrowRight?1:0))*1.3*S.sens*zs*dt;p.aimPitch=clamp(p.aimPitch+((keys.ArrowUp?1:0)-(keys.ArrowDown?1:0))*.55*S.sens*zs*dt*(S.invert?-1:1),-.4,.55)
- if(mouseDown||keys.Space)p.fire()}
+ if(mouseDown||keys.Space||TC.fire)p.fire()}
 
 /* ================= Kamera ================= */
 const _a=new THREE.Vector3(),_b=new THREE.Vector3(),_r=new THREE.Vector3();
@@ -1599,6 +1638,7 @@ function frame(ts){
   if(G.state==='play')update(dt);
   else if(G.state==='menu'){menuCamera(dt);PS.update(dt);updateEnv(dt,_a.set(PV.x,heightAt(PV.x,PV.z),PV.z));updateWeatherFx(dt,camera.position)}
   else{PS.update(dt*(G.state==='over'?1:0));if(G.state==='over'){for(const t of G.tanks)t.step(dt);updateProj(dt);updateEnv(dt,camera.position)}}
+  {const tv=!!S.ctrl&&S.ctrl!=='pc'&&G.state==='play',tb=$('touch');if(tb.hidden===tv){tb.hidden=!tv;tb.classList.toggle('phone',S.ctrl==='phone');if(!tv){TC.x=TC.y=0;TC.fire=TC.brake=false}}document.body.classList.toggle('touch',!!S.ctrl&&S.ctrl!=='pc')}
   sky.position.copy(camera.position);renderer.render(scene,camera);drawHUD(dt)}
  catch(e){console.error(e);if(!frame.err){frame.err=1;$('msg').textContent='Fehler: '+e.message;$('msg').classList.add('on')}}}
 
@@ -1619,6 +1659,9 @@ function wireMenu(){
  const spTxt=()=>{const t='Start als: '+(S.spawn==='inf'?'INFANTERIE':'PANZER');$('b-sp').firstChild.textContent=t;$('b-sp2').firstChild.textContent=t};spTxt();
  if(typeof RTC!=='undefined')RTC.wire();
  $('b-sp').onclick=$('b-sp2').onclick=()=>{S.spawn=S.spawn==='inf'?'tank':'inf';saveS();spTxt()};
+ const ctTxt=()=>{$('b-ctrl').firstChild.textContent='Steuerung: '+(S.ctrl==='ipad'?'iPAD':S.ctrl==='phone'?'HANDY':'PC')};ctTxt();
+ $('b-ctrl').onclick=()=>show('s-ctrl');
+ document.querySelectorAll('[data-ctrl]').forEach(b=>b.onclick=()=>{S.ctrl=b.dataset.ctrl;saveS();ctTxt();show('s-main')});
  $('b-start').onclick=()=>{audioInit();show('s-mode')};$('b-tank').onclick=()=>{audioInit();show('s-tank')};$('b-set').onclick=()=>show('s-set');
  document.querySelectorAll('.back').forEach(b=>b.onclick=()=>{saveS();MP.close();show('s-main')});
  $('b-mp').onclick=()=>{audioInit();show('s-mp');MP.open()};$('b-mpgo').onclick=()=>{startGame('mp')};
@@ -1633,8 +1676,32 @@ function wireMenu(){
  $('sInv').value=String(S.invert);$('sInv').onchange=()=>{S.invert=parseInt($('sInv').value);saveS()}}
 function initWorld(){buildTerrain();buildTrees();buildVillages();buildDepots();buildWeatherFx();for(const o of TREES);applyQuality()}
 setTimeout(()=>{
- try{resize();initWorld();wireMenu();if(S.weather!=='auto')setWeather(S.weather);toMenu();$('load').classList.remove('on');requestAnimationFrame(frame)}
+ try{resize();initWorld();wireMenu();wireTouch();if(S.weather!=='auto')setWeather(S.weather);toMenu();if(!S.ctrl)show('s-ctrl');$('load').classList.remove('on');requestAnimationFrame(frame)}
  catch(e){console.error(e);document.querySelector('#load p').textContent='Fehler beim Laden: '+e.message}},60);
+
+/* ================= Touch-Steuerung ================= */
+function wireTouch(){
+ const joy=$('tJoy'),knob=$('tKnob');let jid=null;
+ const jmove=e=>{const r=joy.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2,R=r.width/2;let dx=(e.clientX-cx)/R,dy=(e.clientY-cy)/R;const l=Math.hypot(dx,dy);if(l>1){dx/=l;dy/=l}
+  TC.x=Math.abs(dx)<.12?0:dx;TC.y=Math.abs(dy)<.12?0:-dy;knob.style.transform=`translate(${dx*R*.55}px,${dy*R*.55}px)`};
+ joy.addEventListener('pointerdown',e=>{e.preventDefault();jid=e.pointerId;try{joy.setPointerCapture(jid)}catch(x){}jmove(e)});
+ joy.addEventListener('pointermove',e=>{if(e.pointerId===jid){e.preventDefault();jmove(e)}});
+ const jend=e=>{if(e.pointerId===jid){jid=null;TC.x=TC.y=0;knob.style.transform=''}};
+ joy.addEventListener('pointerup',jend);joy.addEventListener('pointercancel',jend);
+ const aim=$('tAim');let aid=null,lx=0,ly=0;
+ aim.addEventListener('pointerdown',e=>{e.preventDefault();aid=e.pointerId;lx=e.clientX;ly=e.clientY;try{aim.setPointerCapture(aid)}catch(x){}});
+ aim.addEventListener('pointermove',e=>{if(e.pointerId!==aid||G.state!=='play'||!G.player||!G.player.alive)return;e.preventDefault();
+  const p=G.player,k=.0042*S.sens*(camera.fov/70)*(zoom?.5:1);p.aimYaw-=(e.clientX-lx)*k;p.aimPitch=clamp(p.aimPitch-(e.clientY-ly)*k*(S.invert?-1:1),-.4,.55);lx=e.clientX;ly=e.clientY});
+ const aend=e=>{if(e.pointerId===aid)aid=null};aim.addEventListener('pointerup',aend);aim.addEventListener('pointercancel',aend);
+ const hold=(id,fn)=>{const b=$(id);b.addEventListener('pointerdown',e=>{e.preventDefault();b.classList.add('on');try{b.setPointerCapture(e.pointerId)}catch(x){}fn(true)});
+  const up=e=>{b.classList.remove('on');fn(false)};b.addEventListener('pointerup',up);b.addEventListener('pointercancel',up)};
+ hold('tFire',v=>{TC.fire=v});hold('tBrake',v=>{TC.brake=v});
+ const tap=(id,fn)=>hold(id,v=>{if(v)fn()});
+ tap('tE',()=>toggleEnter());
+ tap('tCam',()=>{viewFirst=!viewFirst;camInit=false});
+ tap('tMenu',()=>{if(G.state==='play')toMenu()});
+ tap('tWeap',()=>{const q=G.player;if(!q||!q.alive)return;for(let k=0;k<5;k++){q.sel=(q.sel+1)%5;if(q.inf||q.ammo[q.sel]>0)break}showMsg((q.spec.w||WN)[q.sel])});
+ for(const el of[$('touch')])el.addEventListener('contextmenu',e=>e.preventDefault())}
 </script>
 
 </body></html>
