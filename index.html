@@ -174,7 +174,8 @@ body.touch #sb{top:auto;bottom:calc(var(--js,150px) + 150px)}
     <label for="mpAI">KI-Gegner</label><label style="display:flex;gap:8px;align-items:center;letter-spacing:0;text-transform:none"><input id="mpAI" type="checkbox"> Panzer &amp; Soldaten <span id="mpAIn"></span></label>
    </div>
    <div id="rtcBox" hidden style="display:flex;flex-direction:column;gap:6px;border:1px solid var(--line);padding:8px">
-    <div class="tmeta">Wähle einen Server. Alle, die denselben Server wählen, spielen zusammen, ganz ohne Code. Sprecht euch ab, welchen Server ihr nehmt.</div>
+    <div class="tmeta">Gib oben einen Raum-Code ein (Freunde nutzen denselben Code) und tippe „Mit Raum-Code verbinden“ – oder wähle einen festen Server. Alle im selben Raum spielen zusammen. Sprecht euch ab, welchen Server ihr nehmt.</div>
+    <div class="nav"><button class="mb alt" id="b-code" style="width:100%">Mit Raum-Code verbinden</button></div>
     <div class="nav"><button class="mb alt" data-srv="1">Server 1</button><button class="mb alt" data-srv="2">Server 2</button></div>
     <div class="nav"><button class="mb alt" data-srv="3">Server 3</button><button class="mb alt" data-srv="4">Server 4</button></div>
     <details style="margin-top:4px"><summary class="tmeta" style="cursor:pointer">Notlösung: Direktverbindung per Code</summary>
@@ -1279,14 +1280,14 @@ RTC.leaveServer=()=>{RTC.gen++;RTC.srv=0;if(RTC.peer){try{RTC.peer.destroy()}cat
  RTC.chans.length=0;RTC.peers.clear();RTC.host=false;RTC.conn();RTC.notify()};
 RTC.joinServer=n=>{
  if(typeof Peer==='undefined'){RTC.stat('Der Vermittlungsdienst konnte nicht geladen werden (kein Internet?). Nutze unten die Direktverbindung per Code.');return}
- RTC.leaveServer();RTC.srv=n;const my=RTC.gen,hid='pzs-v1-server'+n;let tries=0;
+ RTC.leaveServer();RTC.srv=n;const my=RTC.gen,hid=typeof n==='number'?'pzs-v1-server'+n:'pzs-v1-room-'+n,nm=typeof n==='number'?'Server '+n:'Raum „'+n+'“';let tries=0;
  const alive=()=>RTC.gen===my&&RTC.srv===n;
  const retry=()=>{if(!alive())return;setTimeout(attempt,1200+Math.random()*1500)};
  const attempt=()=>{
-  if(!alive())return;if(++tries>6){RTC.stat('Server '+n+' ist nicht erreichbar. Versuche einen anderen Server oder nutze unten die Direktverbindung per Code.');return}
-  RTC.stat('Verbinde mit Server '+n+' …');
+  if(!alive())return;if(++tries>6){RTC.stat(nm+' ist nicht erreichbar. Versuche einen anderen Server oder nutze unten die Direktverbindung per Code.');return}
+  RTC.stat('Verbinde mit '+nm+' …');
   let p;try{p=new Peer(hid)}catch(e){retry();return}RTC.peer=p;
-  p.on('open',()=>{if(!alive()){try{p.destroy()}catch(e){}return}RTC.host=true;tries=0;RTC.stat('Server '+n+': Du bist der Erste und hostest ihn. Freunde können jetzt Server '+n+' wählen.');RTC.notify()});
+  p.on('open',()=>{if(!alive()){try{p.destroy()}catch(e){}return}RTC.host=true;tries=0;RTC.stat(nm+': Du bist der Erste und hostest ihn. Freunde können jetzt '+nm+' wählen.');RTC.notify()});
   p.on('connection',c=>{if(!alive())return;if(RTC.chans.length>=7){c.on('open',()=>{try{c.close()}catch(e){}});return}RTC.attachConn(c)});
   p.on('error',e=>{if(!alive())return;
    if(e&&e.type==='unavailable-id'){try{p.destroy()}catch(x){}asClient()}
@@ -1295,12 +1296,14 @@ RTC.joinServer=n=>{
   if(!alive())return;let p;try{p=new Peer()}catch(e){retry();return}RTC.peer=p;
   p.on('open',()=>{if(!alive()){try{p.destroy()}catch(e){}return}
    const c=p.connect(hid);RTC.host=false;const w=RTC.attachConn(c);const oo=w.onopen,oc=w.onclose;
-   w.onopen=()=>{oo&&oo();tries=0;RTC.stat('Server '+n+': verbunden. Wähle oben „Raum betreten“.')};
-   w.onclose=()=>{oc&&oc();if(alive()){RTC.stat('Verbindung zu Server '+n+' verloren – verbinde neu …');try{p.destroy()}catch(e){}tries=0;retry()}}});
+   w.onopen=()=>{oo&&oo();tries=0;RTC.stat(nm+': verbunden. Wähle oben „Raum betreten“.')};
+   w.onclose=()=>{oc&&oc();if(alive()){RTC.stat('Verbindung zu '+nm+' verloren – verbinde neu …');try{p.destroy()}catch(e){}tries=0;retry()}}});
   p.on('error',e=>{if(!alive())return;try{p.destroy()}catch(x){}retry()})};
  attempt()};
 RTC.wire=()=>{
  const srvB=document.querySelectorAll('[data-srv]');srvB.forEach(b=>b.onclick=()=>{srvB.forEach(x=>x.style.borderLeftColor='');b.style.borderLeftColor='var(--accent)';RTC.joinServer(+b.dataset.srv)});
+ const cb=$('b-code');if(cb)cb.onclick=()=>{const c=cleanCode($('mpCode').value);if(c.length<3){RTC.stat('Bitte einen Raum-Code mit mindestens 3 Zeichen eingeben.');return}srvB.forEach(x=>x.style.borderLeftColor='');cb.style.borderLeftColor='var(--accent)';S.mpRoom=c;saveS();RTC.joinServer(c)};
+ const ci=$('mpCode');if(ci)ci.addEventListener('keydown',e=>{if(e.key==='Enter'&&cb&&!ci.disabled)cb.click()});
  let role=null;const out=$('rtcOut'),inp=$('rtcIn'),go=$('b-rgo'),lab=$('rtcLab'),lab2=$('rtcLab2');RTC.stat=t=>{$('rtcStat').textContent=t};
  const setRole=r=>{role=r;$('rtcOutW').hidden=r!=='host';$('rtcInW').hidden=false;go.hidden=false;out.value='';inp.value='';
   go.textContent=r==='host'?'Verbinden':'Antwort-Code erzeugen';
@@ -1528,7 +1531,7 @@ MP.open=async function(){
  MP.setStat('Verbinde …');$('mpList').textContent='';
  const ok=await MP.connect();
  if(!ok){MP.setStat('Mehrspieler ist hier nicht verfügbar. Öffne das Spiel über den geteilten Artifact-Link und melde dich an.');return}
- if(MP.rtcMode){$('rtcBox').hidden=false;$('mpCode').value='direkt';$('mpCode').disabled=true}
+ if(MP.rtcMode){$('rtcBox').hidden=false;$('mpCode').value=S.mpRoom||'';$('mpCode').placeholder='z. B. panzer7';$('mpCode').disabled=false}
  MP.syncLobby();setTimeout(MP.syncLobby,700)};
 MP.clearPresence=function(){if(!MP.room)return;const o={};for(const k of MPKEYS)o[k]=null;MP.room.presence(o).catch(()=>{})};
 MP.close=function(){if(!MP.on){MP.clearPresence();if(MP.rtcMode&&RTC.srv)RTC.leaveServer()}};
