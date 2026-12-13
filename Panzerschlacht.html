@@ -1422,7 +1422,7 @@ AIR.land=()=>{
  const rr=spawnTank(7,'T',b.x,b.z,b.yaw,{});rr.parked=true;rr.brake=true;rr.lock=true;rr.aimYaw=rr.turretYaw=b.yaw;AIR.rr=rr;b.rr=rr;AIR.dropPt.state='down';
  const sn=sndAt(_dirA.set(b.x,b.y,b.z));sfxCrunch(sn.dist,sn.pan);sfxBoom(.6,sn.dist,sn.pan);feed('ROLLS-ROYCE GELANDET')};
 AIR.update=dt=>{
- if(G.state!=='play'||!G.player)return;AIR.t+=dt;
+ if(G.state!=='play'||!G.player)return;AIR.t+=dt;if(typeof slotUpdate==='function')slotUpdate(dt);
  if(AIR.t>=AIR.jetAt){AIR.jetAt+=300;AIR.startJet()}
  if(AIR.t>=AIR.dropAt){AIR.dropAt+=300;AIR.startDrop()}
  const j=AIR.jet;if(j){
@@ -1497,9 +1497,9 @@ AIR.drawMap=()=>{
  const fm=s=>{s=Math.max(0,Math.ceil(s));return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')};
  const ly=y0+sz+22,lx=x0;let line='▲ Du   ★ Rolls-Royce   T Tankstelle   ◆ Ziel   ■ Fahrzeug';
  if(sz<600)line='▲ Du  ★ Rolls-Royce  T Tank  ◆ Ziel';
- c.fillText(line,lx,Math.min(H-8,ly));
+ c.fillText(line,lx,Math.min(H-26,ly));
  c.textAlign='right';c.fillText((rr||dp?'':'Nächste Lieferung in '+fm(AIR.dropAt-AIR.t)+' · ')+'Nächster Jet in '+fm(AIR.jetAt-AIR.t),x0+sz,Math.min(H-8,ly));
- c.textAlign='center';c.fillStyle='#c9b45b';c.fillText('M oder Tippen: Karte schließen',W/2,18)};
+ c.textAlign='center';c.fillStyle='#c9b45b';c.fillText('M oder Tippen: Karte schließen',W/2,18);c.fillStyle='#4fd0ff';c.fillText('FLUGZEUGE BEREIT: '+hangarText(),W/2,H-8)};
 /* ================= Flugzeuge: Propeller-Jäger, F-16, F/A-18, Flugfelder ================= */
 const PL_COMMON={nat:'',armF:.08,armS:.08,armR:.08,vrev:0,turn:0,tRate:6,gRate:3,reload:.55,dmgAP:0,vel:800,ammo:[0,0],fuel:1,burn:0,elevMin:-5,elevMax:5,disp:.004,
  len:9,wid:10,hgt:4,tur:{top:1.5},tr:{xo:1},cd:24,ch:6.5,cs:0,kind:'air',snd:{cf:60,len:.6}};
@@ -1886,6 +1886,24 @@ function drawFlight(p,w,h){
  if(p.onGround&&p.thrP<.05&&p.spd<2){c.fillStyle='#ffd75a';c.fillText('SCHUB GEBEN: PFEIL HOCH ↑ · START: BEI '+Math.round(s.vlift*3.6)+' km/h ZIEHEN (S)',cx,wy);wy+=30}
  c.restore()}
 
+/* ---------- Bereitgestellte Flugzeuge auf den Flugfeldern (Start der Runde + alle 5 Minuten Ersatz) ---------- */
+const HANG=[],HANG_CD=300;
+function initHangar(){
+ HANG.length=0;
+ for(const a of AFLD){const side=a.x<0?1:-1;
+  for(let k=0;k<4;k++){const sl={af:a,k,si:PL0+k,x:a.x+side*(a.hw+17),z:a.z-90+k*34,h:a.dir>0?0:Math.PI,t:null,cd:0};HANG.push(sl);slotSpawn(sl)}}}
+function slotSpawn(sl){
+ const t=spawnTank(sl.si,'T',sl.x,sl.z,sl.h,{});t.parked=true;t.brake=true;t.onGround=true;t.aimYaw=t.turretYaw=sl.h;sl.t=t;sl.cd=0}
+function slotFree(sl){const t=sl.t;return !!(t&&t.alive&&t.parked&&!t.gone&&Math.hypot(t.x-sl.x,t.z-sl.z)<60)}
+function slotUpdate(dt){
+ for(const sl of HANG){
+  if(slotFree(sl))continue;
+  if(sl.t){sl.t=null;sl.cd=HANG_CD}
+  sl.cd-=dt;if(sl.cd<=0)slotSpawn(sl)}}
+function slotTake(k){const sl=HANG.find(s=>s.si===PL0+k&&slotFree(s));if(!sl)return false;removeTank(sl.t);sl.t=null;sl.cd=HANG_CD;return true}
+function slotNext(k){let m=1e9;for(const s of HANG)if(s.si===PL0+k&&!slotFree(s))m=Math.min(m,s.cd);return m<1e9?m:0}
+function hangarText(){return PLSPEC.map((p,k)=>{const n=HANG.filter(s=>s.si===PL0+k&&slotFree(s)).length;return p.name.split(' ')[0]+' '+n+(n?'':' ('+fmtT(slotNext(k))+')')}).join(' · ')}
+
 /* ================= Mehrspieler: Presence-Protokoll (Raum-Fähigkeit) ================= */
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const cleanName=s=>String(s||'').replace(/[^\p{L}\p{N} _.-]/gu,'').trim().slice(0,14)||'SPIELER';
@@ -2048,7 +2066,7 @@ function aiFor(opts){return newAI(opts)}
 function spawnEnemy(si,x,z,h,opts){const t=spawnTank(si,'R',x,z,h,{ai:aiFor(opts)});t.aimYaw=t.turretYaw=h;return t}
 function startGame(mode){
  audioInit();clearEntities();G.mode=mode;G.time=0;G.score=0;G.shots=0;G.hits=0;G.kills=0;G.phase=0;G.over=false;G.tickets={B:12,R:12};camInit=false;
- G.jetCD=0;let sp=spawnPoint('B');const inf=mode==='train',si0=playerSI();if(VSPEC[si0].kind==='air')sp=afSpawn();
+ initHangar();let sp=spawnPoint('B');const inf=mode==='train',si0=playerSI();if(VSPEC[si0].kind==='air')sp=afSpawn();
  const p=spawnTank(si0,'B',sp.x,sp.z,sp.h,{player:true,inf});p.aimYaw=p.turretYaw=sp.h;G.player=p;if(p.spec.kind==='air'){viewFirst=true;camInit=false;showMsg('PFEIL HOCH = SCHUB · G FAHRWERK')}
  if(mode==='train')setupTraining();
  if(mode==='mission')startPhase(0);
@@ -2079,30 +2097,31 @@ function spawnSoldier(team,x,z,h,o={}){const t=spawnTank(5,team,x,z,h,{ai:newAI(
 function teamEnemy(){const sp=spawnPoint('R');return spawnEnemy(Math.floor(Math.random()*5),sp.x,sp.z,sp.h,{attack:true,skill:.012})}
 function respawnPlayer(){
  const old=G.player,si0=playerSI();let sp=spawnPoint('B');if(VSPEC[si0].kind==='air')sp=afSpawn(old);const p=spawnTank(si0,'B',sp.x,sp.z,sp.h,{player:true,inf:old.inf});p.aimYaw=p.turretYaw=sp.h;G.player=p;camInit=false;thrS=0;if(p.spec.kind==='air')viewFirst=true;
- for(const t of G.tanks.slice())if(t.parked&&t.alive&&Math.hypot(t.x-p.x,t.z-p.z)>150)removeTank(t);
+ for(const t of G.tanks.slice())if(t.parked&&t.alive&&t.spec.kind!=='air'&&Math.hypot(t.x-p.x,t.z-p.z)>150)removeTank(t);
  if(p.spec.kind!=='air')placeVehicles(p);showMsg('NEUSTART')}
 function playerSI(){
  if(S.spawn==='inf')return 5;
- if(S.spawn==='air'){const k=clamp(S.plane|0,0,3);
-  if(k>=2){if(G.time<(G.jetCD||0)){const m='DÜSENJÄGER ERST WIEDER IN '+fmtT(G.jetCD-G.time)+' · PROPELLERFLUGZEUG';showMsg(m);feed(m);return PL0}G.jetCD=G.time+300}
-  return PL0+k}
+ if(S.spawn==='air'){const w=clamp(S.plane|0,0,3);
+  for(const k of[w,0,1,2,3].filter((v,i,a)=>a.indexOf(v)===i)){if(slotTake(k)){if(k!==w){const m=PLSPEC[w].name+' ERST WIEDER IN '+fmtT(slotNext(w))+' · STATTDESSEN '+PLSPEC[k].name;showMsg(m);feed(m)}return PL0+k}}
+  const m='KEIN FLUGZEUG BEREIT · NÄCHSTES IN '+fmtT(Math.min(...[0,1,2,3].map(slotNext)))+' · PANZER';showMsg(m);feed(m);return S.tank}
  return S.tank}
 function placeVehicles(p){
  const h=p.heading,rx=Math.cos(h),rz=-Math.sin(h),fx=Math.sin(h),fz=Math.cos(h);
  const put=(si,k,f)=>{const x=clamp(p.x+rx*k*9+fx*f,-HALF+20,HALF-20),z=clamp(p.z+rz*k*9+fz*f,-HALF+20,HALF-20),t=spawnTank(si,'T',x,z,h+rnd(-.5,.5),{});t.parked=true;t.brake=true;t.aimYaw=t.turretYaw=t.heading;return t};
  put(6,-1,11);put(6,1,15);put(6,2.2,28);
  if(p.spec.kind==='inf')put(S.tank,-2.2,20)}
-function nearVeh(p){let best=null,bd=7;for(const t of G.tanks){if(t===p||!t.alive||t.remote||t.stat||t.spec.kind==='inf'||t.spec.kind==='air'||t.lock||!(t.parked||t.team==='B'))continue;const d=Math.hypot(t.x-p.x,t.z-p.z)-t.radius;if(d<bd){bd=d;best=t}}return best}
+function nearVeh(p){let best=null,bd=7;for(const t of G.tanks){if(t===p||!t.alive||t.remote||t.stat||t.spec.kind==='inf'||t.lock||!(t.parked||t.team==='B'))continue;const d=Math.hypot(t.x-p.x,t.z-p.z)-t.radius;if(d<bd){bd=d;best=t}}return best}
 function toggleEnter(){
  const p=G.player;if(!p||!p.alive||G.state!=='play')return;
- if(p.spec.kind==='air'){p.toggleGear();return}
+ if(p.spec.kind==='air'&&!(p.onGround&&Math.abs(p.spd)<3)){p.toggleGear();return}
  if(p.spec.kind==='inf'){
   const v=nearVeh(p);if(!v){showMsg('KEIN FAHRZEUG IN REICHWEITE');return}
   v.rider={hp:p.hp,ammo:p.ammo.slice()};const ay=p.aimYaw;removeTank(p);
-  v.ai=null;v.parked=false;v.team='B';v.isPlayer=true;v.brake=false;v.thr=0;v.steer=0;v.aimYaw=ay;v.aimPitch=0;G.player=v;thrS=0;camInit=false;showMsg('EINGESTIEGEN · '+v.name)}
+  v.ai=null;v.parked=false;v.team='B';v.isPlayer=true;v.brake=false;v.thr=0;v.steer=0;v.aimYaw=ay;v.aimPitch=0;G.player=v;thrS=0;camInit=false;showMsg('EINGESTIEGEN · '+v.name);if(v.spec.kind==='air'){viewFirst=true;v.tin=0;v.thrP=0;v.gear=1;showMsg('EINGESTIEGEN · '+v.name+' · PFEIL HOCH = SCHUB · E = AUSSTEIGEN')}}
  else{
   if(Math.abs(p.spd)>5){showMsg('ZU SCHNELL ZUM AUSSTEIGEN');return}
   const sd=p.heading+Math.PI/2,off=p.radius+1.4,x=clamp(p.x+Math.sin(sd)*off,-HALF+15,HALF-15),z=clamp(p.z+Math.cos(sd)*off,-HALF+15,HALF-15);
+  if(p.spec.kind==='air'){p.tin=0;p.thrP=0;p.spd=0;p.model.root.visible=true}
   const r=p.rider||{},ay=p.aimYaw;p.isPlayer=false;p.parked=true;p.team='T';p.thr=0;p.steer=0;p.brake=true;
   const m=spawnTank(5,'B',x,z,p.heading,{player:true,inf:p.inf});if(r.hp)m.hp=Math.min(r.hp,m.spec.hp);if(r.ammo)m.ammo=r.ammo.slice();
   m.aimYaw=m.turretYaw=ay;G.player=m;thrS=0;camInit=false;showMsg('AUSGESTIEGEN · STURMGEWEHR')}}
