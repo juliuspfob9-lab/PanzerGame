@@ -1708,7 +1708,7 @@ class Plane extends Tank{
    this.surf=surf;return}
   // ---- Luft ----
   const lift=clamp(sp/s.vstall,0,1.2),eff=clamp(sp/(s.vstall*1.15),.22,1),stl=1-clamp(lift,0,1);
-  _fe.set(-c.pitch*s.pr*eff*dt+stl*.9*dt,c.yaw*s.yr*eff*dt,c.roll*s.rr*eff*dt,'XYZ');_fq.setFromEuler(_fe);q.multiply(_fq);
+  _fe.set(-c.pitch*s.pr*.5*eff*dt+stl*.9*dt,c.yaw*s.yr*.5*eff*dt,c.roll*s.rr*.5*eff*dt,'XYZ');_fq.setFromEuler(_fe);q.multiply(_fq);
   _fr.set(-1,0,0).applyQuaternion(q);_fu.set(0,1,0).applyQuaternion(q);
   let bank=Math.asin(clamp(-_fr.y,-1,1));if(_fu.y<0)bank=Math.sign(bank||1)*(Math.PI-Math.abs(bank));
   const f2=this.fwd(_ff);
@@ -1794,10 +1794,10 @@ class Plane extends Tank{
 function flyInput(p,dt){
  const K=keys,touch=!!S.ctrl&&S.ctrl!=='pc',c=p.ctl,iv=S.invert?-1:1;
  const tp=((K.KeyS?1:0)-(K.KeyW?1:0)+TC.y)*iv,tr=(K.KeyD?1:0)-(K.KeyA?1:0)+TC.x,ty=(K.ArrowLeft?1:0)-(K.ArrowRight?1:0);
- const k=clamp(dt*9,0,1);c.pitch+=(clamp(tp,-1,1)-c.pitch)*k;c.roll+=(clamp(tr,-1,1)-c.roll)*k;c.yaw+=(ty-c.yaw)*k;
+ const k=clamp(dt*3.5,0,1);c.pitch+=(clamp(tp,-1,1)-c.pitch)*k;c.roll+=(clamp(tr,-1,1)-c.roll)*k;c.yaw+=(ty-c.yaw)*k;
  c.brk=!!(K.ShiftLeft||K.ShiftRight||(touch&&TC.brake&&p.onGround));
  if(touch){const tg=TC.brake?.08:.9;p.tin+=clamp(tg-p.tin,-dt*.8,dt*.5)}
- else{if(K.ArrowUp)p.tin=Math.min(1,p.tin+.55*dt);if(K.ArrowDown)p.tin=Math.max(0,p.tin-.55*dt)}
+ else{if(K.ArrowUp)p.tin=Math.min(1,p.tin+.3*dt);if(K.ArrowDown)p.tin=Math.max(0,p.tin-.3*dt)}
  if(mouseDown||K.Space||TC.fire)p.fire()}
 function planeCamera(p,dt){
  const q=p.q;p.model.root.visible=!viewFirst;
@@ -1857,6 +1857,7 @@ function drawFlight(p,w,h){
  const pitch=Math.asin(clamp(f.y,-1,1)),roll=Math.atan2(-r.y,up.y),hd=((-Math.atan2(f.x,f.z)*180/Math.PI)%360+360)%360;
  const agl=p.y-heightAt(p.x,p.z),cx=w/2,cy=h/2,col=jet?'#5dff8a':'#ffd75a',u=Math.min(w,h*1.5)/1000,vs=p.vv.y;
  c.save();c.textAlign='center';c.font='700 '+Math.max(11,Math.round(15*u))+'px "Share Tech Mono",monospace';
+ {const lx=w-Math.max(34,60*u),ly=h*.5,lh=Math.min(h*.3,200),lt=ly+lh/2-p.tin*lh;c.strokeStyle='#8a8f86';c.lineWidth=3;c.beginPath();c.moveTo(lx,ly-lh/2);c.lineTo(lx,ly+lh/2);c.stroke();c.fillStyle=col;c.fillRect(lx-14,lt-5,28,10);c.fillText('GAS '+Math.round(p.tin*100)+'%',lx,ly+lh/2+20);c.fillText('↑↓',lx,ly-lh/2-8)}
  if(viewFirst){
   // Nick-Leiter im Flugzeug-System
   c.save();c.translate(cx,cy);const ppr=h/(camera.fov*Math.PI/180);c.rotate(-roll);c.translate(0,pitch*ppr);c.strokeStyle=col;c.fillStyle=col;c.lineWidth=2;
