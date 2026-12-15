@@ -1181,10 +1181,10 @@ function updateProj(dt){
    const gy=heightAt(p.pos.x,p.pos.z);if(p.pos.y<gy){p.pos.y=gy;hit='ground';break}
    ogQuery(p.pos.x,p.pos.z,1,o=>{if(!hit&&(o.type==='house'||o.type==='wreck')&&p.pos.y<heightAt(o.x,o.z)+o.top&&Math.hypot(p.pos.x-o.x,p.pos.z-o.z)<o.r)hit='house'});
    if(hit)break;
-   for(const t of G.tanks){if(!t.alive||(t===p.owner&&p.age<.25))continue;if(p.remote&&!t.isPlayer)continue;const dx=p.pos.x-t.x,dz=p.pos.z-t.z;if(Math.abs(dx)>t.spec.len||Math.abs(dz)>t.spec.len)continue;
+   for(const t of G.tanks){if(!t.alive||(t===p.owner&&p.age<.25))continue;if(p.remote&&!t.isPlayer)continue;const dx=p.pos.x-t.x,dz=p.pos.z-t.z,near=p.type===3&&t.spec.kind==='air'&&!t.parked&&Math.hypot(dx,dz,p.pos.y-t.y-(t.hy||0))<8;if(!near&&(Math.abs(dx)>t.spec.len||Math.abs(dz)>t.spec.len))continue;
     const sn=Math.sin(t.heading),cs=Math.cos(t.heading),lx=dx*cs-dz*sn,lz=dx*sn+dz*cs,ly=p.pos.y-t.y-(t.hy||0);
-    if(Math.abs(lx)<t.spec.wid/2&&Math.abs(lz)<t.spec.len/2+.2&&ly>.35&&ly<t.spec.hgt){hit='tank';
-     const v=p.vel.clone().normalize(),comp=v.x*sn+v.z*cs,spec=p.owner.spec,ar=comp<-.5?t.spec.armF:comp>.5?t.spec.armR:t.spec.armS,base=p.dmg!==undefined?p.dmg:[spec.dmgAP,spec.dmgHE*.6,7,spec.dmgHE*1.3,spec.dmgHE*.5][p.type];
+    if(near||(Math.abs(lx)<t.spec.wid/2&&Math.abs(lz)<t.spec.len/2+.2&&ly>.35&&ly<t.spec.hgt)){hit='tank';
+     const v=p.vel.clone().normalize(),comp=v.x*sn+v.z*cs,spec=p.owner.spec,ar=comp<-.5?t.spec.armF:comp>.5?t.spec.armR:t.spec.armS,base=near?1e4:p.dmg!==undefined?p.dmg:[spec.dmgAP,spec.dmgHE*.6,7,spec.dmgHE*1.3,spec.dmgHE*.5][p.type];
      const same=p.owner.team===t.team&&t.team!=='T';t.damage(same?0:base*(1-ar*(p.type===2?.45:1))*rnd(.9,1.1),p.owner,p.type===2);
      if(p.owner.isPlayer&&!same){G.notify=comp<-.5?'FRONTTREFFER':comp>.5?'HECKTREFFER':'SEITENTREFFER';G.notifyT=1.2}
      break}}}
