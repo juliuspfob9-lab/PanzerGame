@@ -1170,6 +1170,7 @@ function impact(p,kind){
  if(kind==='tank'){fxSparks(pos,14);if(he){fxExplosion(pos,t===3?1.5:1.1);sfxBoom(t===3?1:.7,c.dist,c.pan)}else{fxExplosion(pos,.5);sfxHit(c.dist,c.pan,true)}}
  else if(he){fxExplosion(pos,p.bomb?3:t===3?1.6:1.2);sfxBoom(p.bomb?2.2:t===3?1.3:1,c.dist,c.pan);crater(pos.x,pos.z,p.bomb?7:t===3?4:3.2)}
  else{fxExplosion(pos,.55);sfxBoom(.45,c.dist,c.pan);crater(pos.x,pos.z,1.3);if(kind==='house')fxSparks(pos,8)}
+ if(t===3)for(const q of G.tanks){if(!q.alive||q.gone||(q.spec.kind!=='inf'&&q.spec.kind!=='car'))continue;if(o&&o.team===q.team&&q.team!=='T')continue;if(Math.hypot(q.x-pos.x,q.z-pos.z,(q.y+1-pos.y)*.6)<7)q.damage(1e4,o)}
  if(he)splash(pos,p.bomb?19:t===3?9:7,p.bomb?o.spec.dmgHE*1.3:t===3?o.spec.dmgHE*.8:o.spec.dmgHE*.55,o);
  G.shake+=clamp(.5-c.dist/700,0,.5)}
 function updateProj(dt){
@@ -1181,10 +1182,10 @@ function updateProj(dt){
    const gy=heightAt(p.pos.x,p.pos.z);if(p.pos.y<gy){p.pos.y=gy;hit='ground';break}
    ogQuery(p.pos.x,p.pos.z,1,o=>{if(!hit&&(o.type==='house'||o.type==='wreck')&&p.pos.y<heightAt(o.x,o.z)+o.top&&Math.hypot(p.pos.x-o.x,p.pos.z-o.z)<o.r)hit='house'});
    if(hit)break;
-   for(const t of G.tanks){if(!t.alive||(t===p.owner&&p.age<.25))continue;if(p.remote&&!t.isPlayer)continue;const dx=p.pos.x-t.x,dz=p.pos.z-t.z,near=p.type===3&&t.spec.kind==='air'&&!t.parked&&Math.hypot(dx,dz,p.pos.y-t.y-(t.hy||0))<8;if(!near&&(Math.abs(dx)>t.spec.len||Math.abs(dz)>t.spec.len))continue;
+   for(const t of G.tanks){if(!t.alive||(t===p.owner&&p.age<.25))continue;if(p.remote&&!t.isPlayer)continue;const dx=p.pos.x-t.x,dz=p.pos.z-t.z,soft=t.spec.kind==='inf'||t.spec.kind==='car',near=p.type===3&&(t.spec.kind==='air'?!t.parked&&Math.hypot(dx,dz,p.pos.y-t.y-(t.hy||0))<8:soft&&Math.hypot(dx,dz,p.pos.y-t.y-1)<5.5);if(!near&&(Math.abs(dx)>t.spec.len||Math.abs(dz)>t.spec.len))continue;
     const sn=Math.sin(t.heading),cs=Math.cos(t.heading),lx=dx*cs-dz*sn,lz=dx*sn+dz*cs,ly=p.pos.y-t.y-(t.hy||0);
     if(near||(Math.abs(lx)<t.spec.wid/2&&Math.abs(lz)<t.spec.len/2+.2&&ly>.35&&ly<t.spec.hgt)){hit='tank';
-     const v=p.vel.clone().normalize(),comp=v.x*sn+v.z*cs,spec=p.owner.spec,ar=comp<-.5?t.spec.armF:comp>.5?t.spec.armR:t.spec.armS,base=near?1e4:p.dmg!==undefined?p.dmg:[spec.dmgAP,spec.dmgHE*.6,7,spec.dmgHE*1.3,spec.dmgHE*.5][p.type];
+     const v=p.vel.clone().normalize(),comp=v.x*sn+v.z*cs,spec=p.owner.spec,ar=comp<-.5?t.spec.armF:comp>.5?t.spec.armR:t.spec.armS,base=(near||(p.type===3&&soft))?1e4:p.dmg!==undefined?p.dmg:[spec.dmgAP,spec.dmgHE*.6,7,spec.dmgHE*1.3,spec.dmgHE*.5][p.type];
      const same=p.owner.team===t.team&&t.team!=='T';t.damage(same?0:base*(1-ar*(p.type===2?.45:1))*rnd(.9,1.1),p.owner,p.type===2);
      if(p.owner.isPlayer&&!same){G.notify=comp<-.5?'FRONTTREFFER':comp>.5?'HECKTREFFER':'SEITENTREFFER';G.notifyT=1.2}
      break}}}
